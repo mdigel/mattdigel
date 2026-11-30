@@ -1,3 +1,4 @@
+import StravaHeatmap from '../../components/StravaHeatmap';
 import { readCachedStats } from '../../lib/strava';
 
 export const metadata = {
@@ -6,24 +7,12 @@ export const metadata = {
 };
 
 export const dynamic = 'force-dynamic';
+const FEATURED_PR_NAMES = ['400m', '1 mile', '5K', '10K'];
 
 function formatMiles(meters) {
   if (meters == null) return '—';
   const miles = meters / 1609.344;
   return miles >= 100 ? miles.toFixed(0) : miles.toFixed(1);
-}
-
-function formatHours(seconds) {
-  if (seconds == null) return '—';
-  const hours = seconds / 3600;
-  if (hours < 10) return hours.toFixed(1);
-  return Math.round(hours).toLocaleString();
-}
-
-function formatElevation(meters) {
-  if (meters == null) return '—';
-  const feet = meters * 3.28084;
-  return Math.round(feet).toLocaleString();
 }
 
 function formatDate(iso) {
@@ -58,20 +47,6 @@ function formatPace(distanceMeters, movingTimeSeconds) {
   return `${m}:${String(s).padStart(2, '0')}/mi`;
 }
 
-function Stat({ label, value, unit }) {
-  return (
-    <div className="py-4 border-b border-border last:border-b-0 sm:border-b-0 sm:py-0">
-      <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">{label}</p>
-      <p className="text-2xl font-normal tracking-tight text-foreground tabular-nums">
-        {value}
-        {unit ? (
-          <span className="text-sm text-gray-400 font-normal ml-1.5">{unit}</span>
-        ) : null}
-      </p>
-    </div>
-  );
-}
-
 function TypeCountRow({ label, ytd, all }) {
   return (
     <li className="flex items-baseline justify-between gap-4 py-3 border-b border-border">
@@ -89,14 +64,16 @@ function TypeCountRow({ label, ytd, all }) {
 export default async function StravaPage() {
   const stats = await readCachedStats();
   const hasData = Boolean(stats.syncedAt && stats.totals);
-  const ytd = stats.totals?.ytd;
-  const all = stats.totals?.all;
   const activities = stats.recentActivities || [];
   const personalRecords = stats.personalRecords || [];
+  const featuredPersonalRecords = FEATURED_PR_NAMES.map((name) =>
+    personalRecords.find((record) => record.name === name)
+  ).filter(Boolean);
   const activityCounts = stats.activityCounts || {
     ytd: { run: 0, ride: 0, hiit: 0 },
     all: { run: 0, ride: 0, hiit: 0 },
   };
+  const dailyActivity = stats.dailyActivity || [];
   const profileUrl =
     stats.athlete?.profileUrl ||
     (stats.athlete?.id ? `https://www.strava.com/athletes/${stats.athlete.id}` : null);
@@ -119,7 +96,8 @@ export default async function StravaPage() {
             ) : null}
           </div>
           <p className="text-sm text-gray-500 mb-10 leading-relaxed">
-            A quiet look at time on feet — synced from Strava.
+            Exercise is a big part of my life. Most weeks I&apos;m either running, road / mountain
+            biking, or doing CrossFit.
           </p>
 
           {!hasData ? (
@@ -133,31 +111,16 @@ export default async function StravaPage() {
             </div>
           ) : (
             <>
-              <section className="mb-12" aria-label="Year to date">
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-4">
-                  Year to date
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 border-t border-border pt-6">
-                  <Stat label="Distance" value={formatMiles(ytd.distanceMeters)} unit="mi" />
-                  <Stat label="Runs" value={(ytd.count ?? 0).toLocaleString()} />
-                  <Stat label="Moving time" value={formatHours(ytd.movingTimeSeconds)} unit="hrs" />
-                </div>
-              </section>
-
-              <section className="mb-12" aria-label="All time">
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-4">
-                  All time
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 border-t border-border pt-6">
-                  <Stat label="Distance" value={formatMiles(all.distanceMeters)} unit="mi" />
-                  <Stat
-                    label="Elevation"
-                    value={formatElevation(all.elevationGainMeters)}
-                    unit="ft"
-                  />
-                  <Stat label="Runs" value={(all.count ?? 0).toLocaleString()} />
-                </div>
-              </section>
+              {dailyActivity.length > 0 ? (
+                <section className="mb-12" aria-label="Activity heatmap">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-4">
+                    Last 12 months
+                  </p>
+                  <div className="border-t border-border pt-6">
+                    <StravaHeatmap dailyActivity={dailyActivity} />
+                  </div>
+                </section>
+              ) : null}
 
               <section className="mb-12" aria-label="Activity counts by type">
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-4">
@@ -175,20 +138,20 @@ export default async function StravaPage() {
                     all={activityCounts.all?.ride}
                   />
                   <TypeCountRow
-                    label="HIIT"
+                    label="HIIT (Crossfit)"
                     ytd={activityCounts.ytd?.hiit}
                     all={activityCounts.all?.hiit}
                   />
                 </ul>
               </section>
 
-              {personalRecords.length > 0 ? (
+              {featuredPersonalRecords.length > 0 ? (
                 <section className="mb-12" aria-label="Running personal records">
                   <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-4">
                     Running PRs
                   </p>
                   <ul className="border-t border-border">
-                    {personalRecords.map((record) => {
+                    {featuredPersonalRecords.map((record) => {
                       const pace = formatPace(
                         record.distanceMeters,
                         record.movingTimeSeconds ?? record.elapsedTimeSeconds

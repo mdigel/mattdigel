@@ -67,6 +67,7 @@ async function main() {
     `Counts all — run ${counts?.all?.run ?? 0}, ride ${counts?.all?.ride ?? 0}, hiit ${counts?.all?.hiit ?? 0}`
   );
   console.log(`Personal records: ${prs.length}`);
+  console.log(`Daily activity days (12 mo): ${payload.dailyActivity?.length ?? 0}`);
   if (prFetch) {
     console.log(
       `PR details fetched ${prFetch.fetched}, skipped cached ${prFetch.skippedCached}, pending ${prFetch.pending}${prFetch.truncated ? ' (truncated by rate budget)' : ''}`
